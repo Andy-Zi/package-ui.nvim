@@ -34,6 +34,7 @@ local function detect_package_managers()
   local cwd = vim.fn.getcwd()
   local detected = {}
 
+  -- Non-Python package managers
   local managers = {
     { name = "bun", file = "bun.lock" },
     { name = "npm", file = "package.json" },
@@ -42,15 +43,27 @@ local function detect_package_managers()
     { name = "mix", file = "mix.exs" },
     { name = "go", file = "go.mod" },
     { name = "composer", file = "composer.json" },
-    { name = "poetry", file = "pyproject.toml" },
-    { name = "pipenv", file = "Pipfile" },
-    { name = "pip", file = "requirements.txt" },
   }
 
   for _, pm in ipairs(managers) do
     if vim.fn.filereadable(cwd .. "/" .. pm.file) == 1 then
       table.insert(detected, pm)
     end
+  end
+
+  -- Python detection: use python service's detection to pick the right one
+  local python_files = { "uv.lock", "poetry.lock", "Pipfile.lock", "Pipfile", "pyproject.toml", "requirements.txt" }
+  local has_python = false
+  for _, file in ipairs(python_files) do
+    if vim.fn.filereadable(cwd .. "/" .. file) == 1 then
+      has_python = true
+      break
+    end
+  end
+
+  if has_python then
+    local python_tool = python_service.detect_python_tool()
+    table.insert(detected, { name = python_tool, file = "python" })
   end
 
   return detected
@@ -60,12 +73,12 @@ local function get_package_service()
   if not current_package_manager then
     return nil
   end
-  
+
   -- Handle Python package managers specially
-  if current_package_manager == "poetry" or current_package_manager == "pipenv" or current_package_manager == "pip" then
+  if current_package_manager == "uv" or current_package_manager == "poetry" or current_package_manager == "pipenv" or current_package_manager == "pip" then
     return python_service.get_service()
   end
-  
+
   return package_manager_services[current_package_manager]
 end
 

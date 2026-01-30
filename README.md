@@ -2,13 +2,13 @@
 
 A modern, intuitive package manager UI for Neovim that provides a unified interface for managing dependencies across different ecosystems.
 
-Supports npm (Node.js), Cargo (Rust), RubyGems (Ruby), Mix (Elixir), Composer (PHP), Go modules, Bun and Python package managers (pip, Poetry, Pipenv) through an elegant multi-panel interface with real-time search and version management.
+Supports npm (Node.js), Cargo (Rust), RubyGems (Ruby), Mix (Elixir), Composer (PHP), Go modules, Bun and Python package managers (uv, pip, Poetry, Pipenv) through an elegant multi-panel interface with real-time search and version management.
 
 Manage all your project dependencies directly within Neovim. Browse installed packages, discover new ones, and handle version management without switching contexts.
 
 ## Features
 
-- **Multi-ecosystem support**: Supports npm (Node.js), Cargo (Rust), RubyGems (Ruby), Mix (Elixir), Composer (PHP), Go modules, and Python package managers (pip, Poetry, Pipenv)
+- **Multi-ecosystem support**: Supports npm (Node.js), Cargo (Rust), RubyGems (Ruby), Mix (Elixir), Composer (PHP), Go modules, and Python package managers (uv, pip, Poetry, Pipenv)
 - **Real-time search**: Search packages across registries with instant results
 - **Package management**: Install, uninstall, and update packages with ease
 - **Detailed information**: View comprehensive package details, versions, and dependencies
@@ -56,7 +56,7 @@ The UI consists of five main components:
 - **For Cargo projects**: `cargo` command available in PATH
 - **For PHP projects**: `composer` command available in PATH
 - **For Go projects**: `go` command available in PATH
-- **For Python projects**: `pip`, `poetry`, or `pipenv` commands available in PATH
+- **For Python projects**: `uv`, `pip`, `poetry`, or `pipenv` commands available in PATH
 
 ## 📦 Installation
 
@@ -131,7 +131,9 @@ vim.keymap.set("n", "<leader>pu", "<cmd>PackageUI<cr>", { desc = "Open Package U
 
 ```lua
 require("package-ui").setup({
-  -- Configuration options will be added here as the plugin evolves
+  -- Preferred Python package manager when no lockfile is present
+  -- Options: "uv", "poetry", "pipenv", "pip"
+  python_manager = nil,
 })
 ```
 
@@ -177,6 +179,13 @@ require("package-ui").setup({
 - Handles direct and indirect dependencies
 
 ### Python Package Managers
+#### uv
+- Automatically detects `uv.lock` files
+- Manages Python packages using uv's fast package installer
+- Integrates with PyPI registry
+- Supports version specifications and constraints
+- Handles both runtime and development dependencies
+
 #### Pip
 - Automatically detects `requirements.txt` files
 - Manages Python packages from PyPI

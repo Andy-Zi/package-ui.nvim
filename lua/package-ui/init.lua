@@ -2,8 +2,11 @@ local M = {}
 local api = vim.api
 local main = require("package-ui.main")
 
+M.opts = {}
+
 function M.setup(opts)
   opts = opts or {}
+  M.opts = opts
   vim.cmd([[
         highlight default PackageUiNormal guibg=#1e1e2e guifg=#cdd6f4
         highlight default PackageUiInput guibg=#313244 guifg=#f38ba8
