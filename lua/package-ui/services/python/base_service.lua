@@ -11,7 +11,7 @@ local last_search = {
 local pypi_index_cache = {
   packages = nil,
   timestamp = nil,
-  ttl = 3600,
+  ttl = 86400, -- 24 hours - PyPI package list doesn't change frequently
 }
 
 local cache_dir = vim.fn.stdpath("cache") .. "/package-ui"
@@ -293,6 +293,14 @@ function M.get_package_latest_version_async(package_name, callback)
 end
 
 function M.search_packages_async(search_term, callback)
+  -- Require at least 3 characters to search PyPI (index is ~500k packages)
+  if not search_term or #search_term < 3 then
+    vim.schedule(function()
+      callback({})
+    end)
+    return
+  end
+
   if is_last_search_valid(search_term) then
     vim.schedule(function()
       local packages = {}
@@ -369,35 +377,37 @@ function M.search_packages_async(search_term, callback)
           name = package_name,
           score = relevance_score,
         })
-
-        if #scored_packages >= 100 then -- Increased limit since we'll sort by relevance
-          break
-        end
       end
     end
 
+    -- Sort by score descending, then take top results
     table.sort(scored_packages, function(a, b)
-      return a.score > b.score
+      if a.score ~= b.score then
+        return a.score > b.score
+      end
+      -- For equal scores, prefer shorter names
+      return #a.name < #b.name
     end)
 
     for i = 1, math.min(#scored_packages, 50) do
       table.insert(matching_packages, scored_packages[i].name)
     end
 
+    -- Pre-allocate packages array to preserve sort order
     local packages = {}
+    for i = 1, #matching_packages do
+      packages[i] = {
+        name = matching_packages[i],
+        version = "latest",
+        description = "",
+        type = "available",
+      }
+    end
+
     local max_detailed = math.min(#matching_packages, 10)
     local completed = 0
 
     local function complete_search()
-      for i = max_detailed + 1, #matching_packages do
-        table.insert(packages, {
-          name = matching_packages[i],
-          version = "latest",
-          description = "",
-          type = "available",
-        })
-      end
-
       last_search.term = search_term
       last_search.data = packages
       last_search.timestamp = os.time()
@@ -412,15 +422,14 @@ function M.search_packages_async(search_term, callback)
       return
     end
 
+    -- Fetch versions for top results, updating in place to preserve order
     for i = 1, max_detailed do
+      local idx = i
       local package_name = matching_packages[i]
       M.get_package_latest_version_async(package_name, function(latest_version)
-        table.insert(packages, {
-          name = package_name,
-          version = latest_version or "latest",
-          description = "",
-          type = "available",
-        })
+        if latest_version then
+          packages[idx].version = latest_version
+        end
 
         completed = completed + 1
         if completed >= max_detailed then
@@ -566,5 +575,11 @@ end
 
 M.get_pip_command = get_pip_command
 M.format_package_details = format_package_details
+
+function M.is_index_cached()
+  return pypi_index_cache.packages ~= nil
+      and pypi_index_cache.timestamp ~= nil
+      and (os.time() - pypi_index_cache.timestamp) < pypi_index_cache.ttl
+end
 
 return M

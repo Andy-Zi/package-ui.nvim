@@ -109,6 +109,10 @@ local function filter_installed_packages(search_term)
   end
 end
 
+local function is_python_manager(manager)
+  return manager == "poetry" or manager == "pipenv" or manager == "pip"
+end
+
 local function search_package_registry(search_term)
   if not search_term or search_term == "" then
     local search_text = "Type to search available packages..."
@@ -123,15 +127,25 @@ local function search_package_registry(search_term)
     return
   end
 
+  -- Python managers require at least 3 characters (PyPI index is ~500k packages)
+  if is_python_manager(current_package_manager) and #search_term < 3 then
+    available_package_component.updateContent({
+      "Type at least 3 characters to search PyPI...",
+    })
+    return
+  end
+
   local service = get_package_service()
   if not service then
     available_package_component.updateContent({ "Package service not available" })
     return
   end
 
-  available_package_component.updateContent({
-    string.format("Searching %s registry...", current_package_manager),
-  })
+  local loading_msg = string.format("Searching %s registry...", current_package_manager)
+  if is_python_manager(current_package_manager) and not require("package-ui.services.python.base_service").is_index_cached() then
+    loading_msg = "Downloading PyPI package index (first time only)..."
+  end
+  available_package_component.updateContent({ loading_msg })
 
   service.search_packages_async(search_term, function(packages)
     local lines = {}
